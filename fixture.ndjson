@@ -1,0 +1,7 @@
+{"timestamp":"2026-01-01T00:00:03.014Z","traceId":"demo-b","level":"info","message":"Worker completed invoice calculation"}
+{"timestamp":"2026-01-01T00:00:00.000Z","traceId":"demo-a","level":"info","message":"Accepted synthetic checkout"}
+{"timestamp":"2026-01-01T00:00:01.001Z","traceId":"demo-a","level":"warn","message":"Retrying inventory reservation"}
+{"timestamp":"2026-01-01T00:00:01.101Z","traceId":"demo-a","level":"info","message":"Inventory reserved"}
+{"timestamp":"2026-01-01T00:00:02.000Z","traceId":"demo-b","level":"debug","message":"Queued synthetic invoice calculation"}
+{"timestamp":"2026-01-01T00:00:05.000Z","traceId":"demo-c","level":"error","message":"Validation failed: expected source account"}
+{"invalid fixture":true}
