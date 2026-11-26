@@ -1,0 +1,21 @@
+name: Trace workbench checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm test
+      - name: Exercise the UI in headless Chrome
+        run: |
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROMIUM"
+          "$CHROMIUM" --version
+          node browser-smoke.mjs
