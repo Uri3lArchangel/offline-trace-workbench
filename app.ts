@@ -9,18 +9,31 @@ const filters = document.querySelector<HTMLFieldSetElement>('#filter-group')!;
 const rows = document.querySelector<HTMLTableSectionElement>('#rows')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const summary = document.querySelector<HTMLElement>('#summary')!;
+const previous = document.querySelector<HTMLButtonElement>('#previous')!;
+const nextPage = document.querySelector<HTMLButtonElement>('#next')!;
+const PAGE_SIZE = 100;
 let worker: Worker | undefined;
 let request = 0, source = 0;
+let activeQuery: Query | undefined;
+let offset = 0;
 
 type Result =
   | { kind: 'ready'; rows: number; traces: number; invalid: number; oversized: number }
   | { kind: 'results'; id: number; total: number; rows: RecordRow[] }
   | { kind: 'error'; id?: number; message: string };
 
+function setPageButtons(hasPrevious = false, hasNext = false): void {
+  previous.disabled = !hasPrevious;
+  nextPage.disabled = !hasNext;
+}
+
 function clear(): void {
   source++;
   worker?.terminate();
   worker = undefined;
+  activeQuery = undefined;
+  offset = 0;
+  setPageButtons();
   summary.textContent = '';
   rows.replaceChildren();
   filters.disabled = true;
@@ -59,7 +72,10 @@ function load(input: File): void {
         body.append(element);
       }
       rows.replaceChildren(body);
-      status.textContent = 'Showing ' + data.rows.length + ' of ' + data.total + ' matches.';
+      setPageButtons(offset > 0, offset + data.rows.length < data.total);
+      status.textContent = data.total > PAGE_SIZE
+        ? 'Showing ' + (offset + 1) + '–' + (offset + data.rows.length) + ' of ' + data.total + ' matches.'
+        : 'Showing ' + data.rows.length + ' of ' + data.total + ' matches.';
     }
   });
   next.postMessage({ kind: 'file', file: input });
@@ -67,12 +83,15 @@ function load(input: File): void {
 
 function query(): void {
   if (!worker) return;
-  const id = ++request;
+  ++request; // Invalidate an in-flight page even if new bounds fail validation.
+  activeQuery = undefined;
+  offset = 0;
+  setPageButtons();
   const formData = new FormData(form);
   const from = String(formData.get('from') ?? '').trim();
   const until = String(formData.get('until') ?? '').trim();
   const traceId = String(formData.get('trace') ?? '').trim();
-  const bounds: Query = { limit: 100, traceId: traceId || undefined };
+  const bounds: Query = { limit: PAGE_SIZE, traceId: traceId || undefined };
   if (from) bounds.from = parseTime(from);
   if (until) bounds.until = parseTime(until);
   rows.replaceChildren();
@@ -81,8 +100,20 @@ function query(): void {
     status.textContent = 'Enter UTC times like 2026-01-01T00:00:00Z.';
     return;
   }
-  worker.postMessage({ kind: 'query', id, query: bounds });
+  activeQuery = bounds;
+  showPage(0);
 }
+
+function showPage(start: number): void {
+  if (!worker || !activeQuery) return;
+  setPageButtons();
+  offset = start;
+  rows.replaceChildren();
+  status.textContent = 'Loading matching rows…';
+  worker.postMessage({ kind: 'query', id: ++request, query: { ...activeQuery, offset } });
+}
+previous.addEventListener('click', () => showPage(Math.max(0, offset - PAGE_SIZE)));
+nextPage.addEventListener('click', () => showPage(offset + PAGE_SIZE));
 form.addEventListener('submit', event => { event.preventDefault(); query(); });
 file.addEventListener('change', () => {
   if (file.files?.[0]) load(file.files[0]);
