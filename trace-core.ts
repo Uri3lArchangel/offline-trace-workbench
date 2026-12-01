@@ -10,6 +10,7 @@ export type Query = {
   until?: number;
   traceId?: string;
   limit?: number;
+  offset?: number;
 };
 
 export type Limits = { maxLineBytes: number; maxRows: number; maxFileBytes: number };
@@ -123,14 +124,17 @@ export class TraceIndex {
   get size(): number { return this.rows.length; }
   get traceCount(): number { return this.byTrace.size; }
 
-  query({ from, until, traceId, limit = 100 }: Query = {}): { total: number; rows: RecordRow[] } {
+  query({ from, until, traceId, limit = 100, offset = 0 }: Query = {}): { total: number; rows: RecordRow[] } {
     if ((from !== undefined && !Number.isFinite(from)) ||
       (until !== undefined && !Number.isFinite(until)) ||
       (from !== undefined && until !== undefined && from > until) ||
-      !Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError('Invalid query bounds');
+      !Number.isInteger(limit) || limit < 1 || limit > 500 ||
+      !Number.isSafeInteger(offset) || offset < 0) throw new RangeError('Invalid query bounds');
     const rows = traceId ? this.byTrace.get(traceId) ?? [] : this.rows;
     const begin = from === undefined ? 0 : lowerBound(rows, from);
     const end = until === undefined ? rows.length : lowerBound(rows, until);
-    return { total: end - begin, rows: rows.slice(begin, Math.min(end, begin + limit)).map(row => ({ ...row })) };
+    const total = end - begin;
+    const start = begin + Math.min(offset, total);
+    return { total, rows: rows.slice(start, Math.min(end, start + limit)).map(row => ({ ...row })) };
   }
 }

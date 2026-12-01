@@ -80,10 +80,32 @@ try {
     chooser.dispatchEvent(new Event('change'));`);
   await retry(() => run("document.querySelector('#rows').textContent.includes('<b id=')"));
   assert.equal(await run("!!document.querySelector('#should-not-exist')"), false);
+  const pageData = Array.from({ length: 101 }, (_, i) => JSON.stringify({
+    timestamp: '2026-01-01T00:00:01Z', traceId: i === 100 ? 'late' : 'early', level: 'info', message: 'event ' + i,
+  })).join('\n');
+  await run(`{
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([${JSON.stringify(pageData)}], 'pages.ndjson'));
+    const chooser = document.querySelector('#file');
+    chooser.files = transfer.files;
+    chooser.dispatchEvent(new Event('change'));
+  }`);
+  await retry(() => run("document.querySelector('#status').textContent === 'Showing 1–100 of 101 matches.'"));
+  assert.equal(await run("document.querySelector('#previous').disabled"), true);
+  await run("document.querySelector('#next').click()");
+  await retry(() => run("document.querySelector('#status').textContent === 'Showing 101–101 of 101 matches.'"));
+  assert.equal(await run("document.querySelectorAll('#rows tr').length"), 1);
+  assert.match(await run("document.querySelector('#rows').textContent"), /event 100/);
+  assert.equal(await run("document.querySelector('#next').disabled"), true);
+  await run("document.querySelector('#previous').click()");
+  await retry(() => run("document.querySelector('#status').textContent === 'Showing 1–100 of 101 matches.'"));
+  await run("document.querySelector('[name=trace]').value = 'late'; document.querySelector('#filters').requestSubmit()");
+  await retry(() => run("document.querySelector('#status').textContent === 'Showing 1 of 1 matches.'"));
+  assert.equal(await run("document.querySelector('#previous').disabled && document.querySelector('#next').disabled"), true);
   await run("document.querySelector('#reset').click()");
   assert.equal(await run("document.querySelector('#status').textContent"), 'No file loaded.');
   assert.equal(await run("document.querySelector('#filter-group').disabled"), true);
-  console.log('Chromium smoke passed: worker sample, exact time/trace, local File, literal rendering, clear');
+  console.log('Chromium smoke passed: worker sample, exact time/trace, local File, literal rendering, filtered paging, clear');
 } finally {
   socket?.close();
   const stop = child => new Promise(resolve => {

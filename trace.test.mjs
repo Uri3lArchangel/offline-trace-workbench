@@ -60,3 +60,25 @@ test('exact line cap counts complete records and drops oversized unterminated fi
   assert.equal(result.index.size, 1);
   assert.equal(result.oversized, 1);
 });
+
+test('offset pages preserve equal-time order within a filtered range', async () => {
+  const bytes = utf.encode([
+    record('00', 'a', 'before'), record('01', 'a', 'first'),
+    record('01', 'b', 'different trace'), record('01', 'a', 'second'),
+    record('01', 'a', 'third'), record('02', 'a', 'after'),
+  ].join('\n'));
+  const { index } = await ingest(stream(bytes));
+  const query = {
+    from: parseTime('2026-01-01T00:00:01Z'), until: parseTime('2026-01-01T00:00:02Z'),
+    traceId: 'a', limit: 2,
+  };
+  const first = index.query(query);
+  const second = index.query({ ...query, offset: 2 });
+  assert.equal(first.total, 3);
+  assert.equal(second.total, 3);
+  assert.deepEqual(first.rows.concat(second.rows).map(row => row.message), ['first', 'second', 'third']);
+  assert.deepEqual(index.query({ ...query, offset: Number.MAX_SAFE_INTEGER }), { total: 3, rows: [] });
+  for (const offset of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => index.query({ ...query, offset }), /bounds/);
+  }
+});

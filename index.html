@@ -38,11 +38,15 @@
     <p id="status" role="status" aria-live="polite">No file loaded.</p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Matching records">
       <table>
-        <caption>First 100 matching rows, oldest first</caption>
+        <caption>Matching rows, oldest first (up to 100 per page)</caption>
         <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Level</th><th scope="col">Trace ID</th><th scope="col">Message</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
+    <nav class="row" aria-label="Result pages">
+      <button id="previous" type="button" disabled>Previous page</button>
+      <button id="next" type="button" disabled>Next page</button>
+    </nav>
   </main>
 </body>
 </html>
